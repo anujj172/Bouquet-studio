@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 
 .env
+
+supabase/functions/.env
+supabase/.temp
+
+supabase/functions/.env
+supabase/.temp

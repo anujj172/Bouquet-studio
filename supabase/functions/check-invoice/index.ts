@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
     const { data: pay } = await admin.from('payments')
-      .select('invoice_id').eq('order_id', order.id).not('invoice_id', 'is', null)
+      .select('invoice_id').eq('order_id', order.id).eq('provider', 'qpay')
       .order('created_at', { ascending: false }).limit(1).maybeSingle()
     if (!pay) return json({ status: 'pending' })
 
@@ -32,7 +32,12 @@ Deno.serve(async (req) => {
     const inv = await res.json()
 
     if (inv.status === 'paid') {
-      await admin.rpc('mark_order_paid', { p_order: order.id, p_amount: inv.amount, p_payload: inv })
+      const { error } = await admin.rpc('mark_order_paid', {
+        p_order: order.id,
+        p_amount: inv.amount,
+        p_payload: inv,
+      })
+      if (error) return json({ status: 'pending', error: error.message })
     }
     return json({ status: inv.status })
   } catch (e) {

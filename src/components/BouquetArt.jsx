@@ -1,7 +1,6 @@
 import BouquetPreview from './BouquetPreview'
 import { DEFAULT_WRAP_COLOR } from '../lib/bouquetDesign'
 
-// { image }, { image_url }, { flower, qty } гурван хэлбэрийг нэг болгоно
 function normalize(i) {
   const f = i.flower ? { ...i.flower, qty: i.qty } : i
   const image = f.image ?? f.bouquet_image_url ?? f.image_url

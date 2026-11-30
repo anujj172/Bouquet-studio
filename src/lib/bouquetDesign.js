@@ -10,7 +10,6 @@ export const WRAPPINGS = [
   { id: 'fancy', name: 'Гоёлын боолт', description: 'Давхар солонгос цаас, том туус', price: 9000, color: '#f2a7b8' },
 ]
 
-// Гоёлын боолтны өнгө (үнэ өөрчлөгдөхгүй)
 export const WRAP_COLORS = [
   { id: 'pink', name: 'Ягаан', hex: '#f2a7b8' },
   { id: 'red', name: 'Улаан', hex: '#c8344a' },

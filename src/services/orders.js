@@ -21,7 +21,10 @@ export async function createOrder(form, cartItems) {
       : {
           type: 'custom',
           qty: i.qty,
-          flowers: i.flowers,
+          // Сагсанд цэцэг `art` нэрээр хадгалагддаг: [{ id, color, image, qty }]
+          flowers: (i.art ?? [])
+            .filter((a) => a.id && a.qty > 0)
+            .map((a) => ({ flower_id: a.id, qty: a.qty })),
           accessories: i.accessories,
           wrapping: i.wrapping,
           ribbonColor: i.ribbonColor,

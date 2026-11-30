@@ -13,6 +13,7 @@ Deno.serve(async (req) => {
     const { orderId } = await req.json()
     const url = Deno.env.get('SUPABASE_URL')!
 
+    // Хэрэглэгчийн эрхээр: зөвхөн өөрийн захиалгыг харна (RLS)
     const userClient = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     })
@@ -23,11 +24,13 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 
+    // Өмнө үүсгэсэн хүчинтэй QPay нэхэмжлэл байвал дахин ашиглана
     const { data: old } = await admin.from('payments')
-      .select('raw_payload').eq('order_id', order.id).eq('status', 'pending')
-      .not('invoice_id', 'is', null).limit(1).maybeSingle()
+      .select('raw_payload').eq('order_id', order.id).eq('provider', 'qpay').eq('status', 'pending')
+      .limit(1).maybeSingle()
     if (old?.raw_payload?.invoice) return json(old.raw_payload.invoice)
 
+    // Дүнг клиентээс биш, өгөгдлийн сангаас авна
     const res = await fetch(Deno.env.get('BOTXON_GATEWAY_URL') + '/api/gateway/v1/invoices', {
       method: 'POST',
       headers: {

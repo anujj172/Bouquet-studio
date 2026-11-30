@@ -16,10 +16,7 @@ function Sprig() {
   )
 }
 
-/**
- * Боолт. layer: 'back' (цэцгийн ард) | 'front' (цэцгийн урд) | 'all'
- * Цэцгүүд арын болон урд давхаргын хооронд орж, иш нь боолтонд ороосон мэт харагдана.
- */
+
 export function WrapSvg({ wrap, wrapColor, ribbonColor, hasRibbon, hasCard, layer = 'all', className = '', style }) {
   const uid = useId().replace(/:/g, '')
   const c = wrapPalette(wrap, wrapColor)

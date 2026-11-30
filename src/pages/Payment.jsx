@@ -49,7 +49,7 @@ export default function Payment() {
         return
       }
       if (data.status === 'paid') {
-        navigate(`/success/${id}`, { replace: true })
+        navigate(`/orders/${id}/success`, { replace: true })
         return
       }
       setOrder(data)
@@ -97,7 +97,7 @@ export default function Payment() {
       checking.current = true
       try {
         const status = await checkInvoice(id)
-        if (status === 'paid') navigate(`/success/${id}`, { replace: true })
+        if (status === 'paid') navigate(`/orders/${id}/success`, { replace: true })
       } catch {
         // түр алдаа: дараагийн шалгалтаар дахин оролдоно
       } finally {
@@ -114,7 +114,7 @@ export default function Payment() {
       setError(msg)
       return
     }
-    navigate(`/success/${id}`)
+    navigate(`/orders/${id}/success`)
   }
 
   if (state === 'notfound') {

@@ -22,14 +22,6 @@ export default function Cart() {
   const allSelected = cart.items.length > 0 && cart.selectedItems.length === cart.items.length
   const noneSelected = cart.selectedItems.length === 0
 
-  function changeQty(item, q) {
-    if (q <= 0) {
-      if (window.confirm('Энэ баглааг сагснаас хасах уу?')) cart.remove(item.key)
-      return
-    }
-    cart.setQty(item.key, q)
-  }
-
   if (cart.items.length === 0) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center">
@@ -66,7 +58,7 @@ export default function Cart() {
                 key={item.key}
                 className={
                   'flex items-center gap-4 rounded-3xl bg-white p-5 shadow-sm ring-2 transition ' +
-                  (selected ? 'ring-brand/40' : 'opacity-70 ring-transparent')
+                  (selected ? 'ring-brand/40' : 'ring-transparent')
                 }
               >
                 <button
@@ -103,7 +95,7 @@ export default function Cart() {
                   <h2 className="font-serif text-2xl font-semibold">{item.name}</h2>
                   <p className="text-sm text-stone-600">{details(item)}</p>
                   <div className="mt-auto flex flex-wrap items-center justify-between gap-3 pt-3">
-                    <QtyStepper qty={item.qty} max={10} onChange={(q) => changeQty(item, q)} />
+                    <QtyStepper qty={item.qty} max={10} onChange={(q) => cart.setQty(item.key, q)} />
                     <b className="text-lg">{formatMNT(item.unitPrice * item.qty)}</b>
                   </div>
                 </div>
@@ -111,7 +103,7 @@ export default function Cart() {
                 <button
                   type="button"
                   aria-label="Устгах"
-                  onClick={() => changeQty(item, 0)}
+                  onClick={() => cart.remove(item.key)}
                   className="h-9 w-9 shrink-0 self-start rounded-full text-xl text-stone-500 hover:bg-stone-100"
                 >
                   ×
@@ -150,7 +142,7 @@ export default function Cart() {
             onClick={() => navigate('/checkout')}
             className="mt-5 block w-full rounded-full bg-brand py-3.5 text-center font-semibold text-white hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Захиалах 
+            Захиалах
           </button>
           {noneSelected && (
             <p className="mt-2 text-center text-xs text-stone-500">Захиалах баглаагаа сонгоно уу.</p>

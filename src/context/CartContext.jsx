@@ -4,16 +4,18 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 const KEY = 'bouquet_cart_v1'
 const CartContext = createContext(null)
 
+// Хуудас ачаалахад сонголт үргэлж арилсан байна
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    const rows = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    return rows.map((r) => ({ ...r, selected: false }))
   } catch {
     return []
   }
 }
 
-// `selected` талбаргүй хуучин мөрийг сонгогдсон гэж үзнэ
-const isSelected = (i) => i.selected !== false
+// Зөвхөн хэрэглэгч өөрөө тэмдэглэсэн мөр сонгогдсон гэж үзнэ
+const isSelected = (i) => i.selected === true
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState(load)
@@ -26,13 +28,21 @@ export function CartProvider({ children }) {
     }
   }, [items])
 
+  // item.selected === true өгвөл (жишээ нь "Захиалах" товчоор шууд) сонгогдсон болно
   const addItem = useCallback((item) => {
+    const preselect = item.selected === true
     setItems((prev) => {
       if (item.type === 'ready') {
         const same = prev.find((p) => p.type === 'ready' && p.bouquetId === item.bouquetId)
-        if (same) return prev.map((p) => (p === same ? { ...p, qty: Math.min(10, p.qty + item.qty) } : p))
+        if (same) {
+          return prev.map((p) =>
+            p === same
+              ? { ...p, qty: Math.min(10, p.qty + item.qty), selected: p.selected === true || preselect }
+              : p
+          )
+        }
       }
-      return [...prev, { ...item, selected: true, key: crypto.randomUUID() }]
+      return [...prev, { ...item, selected: preselect, key: crypto.randomUUID() }]
     })
   }, [])
 

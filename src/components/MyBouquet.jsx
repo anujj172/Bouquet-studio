@@ -40,6 +40,54 @@ function load() {
 const card = 'rounded-3xl bg-white p-6 shadow-sm'
 const heading = 'font-serif text-2xl font-semibold'
 
+// Дэлгэц дээр гарах цонх (хөтчийн confirm/prompt-ын оронд)
+function Dialog({ title, children, confirmLabel, danger, onConfirm, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="font-serif text-2xl font-semibold">{title}</h3>
+        <div className="mt-3 text-sm text-stone-600">{children}</div>
+        <div className="mt-6 flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full border border-stone-200 px-6 py-2.5 text-sm font-semibold hover:bg-stone-50"
+          >
+            Цуцлах
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className={
+              'rounded-full px-6 py-2.5 text-sm font-semibold text-white ' +
+              (danger ? 'bg-red-600 hover:bg-red-700' : 'bg-brand hover:opacity-90')
+            }
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function MyBouquet({ onQty }) {
   const bouquet = useBouquet()
   const { user } = useAuth()
@@ -47,6 +95,8 @@ export default function MyBouquet({ onQty }) {
   const navigate = useNavigate()
   const [design, setDesign] = useState(load)
   const [saveMsg, setSaveMsg] = useState('')
+  const [dialog, setDialog] = useState(null) // null | 'clear' | 'save'
+  const [saveName, setSaveName] = useState('')
 
   useEffect(() => {
     try {
@@ -79,11 +129,10 @@ export default function MyBouquet({ onQty }) {
   const movePos = (key, pos) => setDesign((d) => ({ ...d, positions: { ...d.positions, [key]: pos } }))
   const resetPositions = () => setDesign((d) => ({ ...d, positions: {} }))
 
-  function handleClear() {
-    if (window.confirm('Баглааг бүхэлд нь арилгах уу?')) {
-      bouquet.clear()
-      setDesign(DEFAULT)
-    }
+  function confirmClear() {
+    bouquet.clear()
+    setDesign(DEFAULT)
+    setDialog(null)
   }
 
   function handleAddToCart() {
@@ -109,10 +158,16 @@ export default function MyBouquet({ onQty }) {
     navigate('/cart')
   }
 
-  async function handleSave() {
+  function openSave() {
     if (!user) return navigate('/login')
-    const name = window.prompt('Баглаандаа нэр өгнө үү', `Миний баглаа (${bouquet.count} ширхэг)`)
-    if (!name?.trim()) return
+    setSaveName(`Миний баглаа (${bouquet.count} ширхэг)`)
+    setDialog('save')
+  }
+
+  async function confirmSave() {
+    const name = saveName.trim()
+    if (!name) return
+    setDialog(null)
     const { error } = await saveBouquet(user.id, { name, items: bouquet.items, design, total })
     setSaveMsg(error ?? 'Баглаа хадгалагдлаа. Профайл → Баглаанууд хэсгээс харна уу.')
     setTimeout(() => setSaveMsg(''), 4000)
@@ -129,7 +184,7 @@ export default function MyBouquet({ onQty }) {
           {hasFlowers && (
             <button
               type="button"
-              onClick={handleClear}
+              onClick={() => setDialog('clear')}
               className="flex items-center gap-2 text-sm font-semibold text-stone-700 hover:text-red-600"
             >
               <Trash2 size={18} strokeWidth={1.75} />
@@ -344,7 +399,7 @@ export default function MyBouquet({ onQty }) {
                 <button
                   type="button"
                   disabled={!hasFlowers}
-                  onClick={handleSave}
+                  onClick={openSave}
                   className="flex items-center gap-2 rounded-full border border-white/30 px-6 py-3.5 font-semibold hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <Heart size={18} strokeWidth={1.75} />
@@ -364,6 +419,39 @@ export default function MyBouquet({ onQty }) {
           </div>
         </div>
       </div>
+
+      {dialog === 'clear' && (
+        <Dialog
+          title="Баглаагаа арилгах уу?"
+          confirmLabel="Арилгах"
+          danger
+          onConfirm={confirmClear}
+          onClose={() => setDialog(null)}
+        >
+          Сонгосон бүх цэцэг, чимэглэл, боолтын сонголт арилна.
+        </Dialog>
+      )}
+
+      {dialog === 'save' && (
+        <Dialog
+          title="Баглаагаа хадгалах"
+          confirmLabel="Хадгалах"
+          onConfirm={confirmSave}
+          onClose={() => setDialog(null)}
+        >
+          <label className="block">
+            <span className="text-xs font-semibold tracking-widest text-stone-500">БАГЛААНЫ НЭР</span>
+            <input
+              autoFocus
+              value={saveName}
+              maxLength={60}
+              onChange={(e) => setSaveName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && confirmSave()}
+              className="mt-2 w-full rounded-2xl border border-stone-200 px-4 py-3 text-sm text-ink outline-none focus:ring-2 focus:ring-brand/30"
+            />
+          </label>
+        </Dialog>
+      )}
     </section>
   )
 }

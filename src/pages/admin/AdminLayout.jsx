@@ -23,7 +23,7 @@ const MAIN = [
     { to: '/admin/flowers', label: 'Цэцэг', icon: Flower2, ready: true },
   { label: 'Ангилал', icon: Tag },
     { to: '/admin/stock', label: 'Нөөц', icon: Boxes, ready: true },
-  { label: 'Чимэглэл ба боолт', icon: Sparkles },
+    { to: '/admin/decor', label: 'Чимэглэл ба боолт', icon: Sparkles, ready: true },
 ]
 const OTHER = [
   { label: 'Бэлэн баглаа', icon: Gift },

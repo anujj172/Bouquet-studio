@@ -16,6 +16,7 @@ import AdminHome from './pages/admin/AdminHome'
 import AdminOrders from './pages/admin/AdminOrders'
 import AdminFlowers from './pages/admin/AdminFlowers'
 import AdminStock from './pages/admin/AdminStock'
+import AdminDecor from './pages/admin/AdminDecor'
 export default function App() {
   return (
     <>
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/admin/orders" element={<ProtectedRoute adminOnly><AdminOrders /></ProtectedRoute>} />
           <Route path="/admin/flowers" element={<ProtectedRoute adminOnly><AdminFlowers /></ProtectedRoute>} />
           <Route path="/admin/stock" element={<ProtectedRoute adminOnly><AdminStock /></ProtectedRoute>} />
+          <Route path="/admin/decor" element={<ProtectedRoute adminOnly><AdminDecor /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

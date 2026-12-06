@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import {
   ArrowLeft,
   Boxes,
@@ -19,10 +19,10 @@ import { useAuth } from '../../context/AuthContext'
 
 const MAIN = [
   { to: '/admin', label: 'Самбар', icon: LayoutGrid, ready: true },
-  { label: 'Захиалга', icon: ClipboardList },
-  { label: 'Цэцэг', icon: Flower2 },
+  { to: '/admin/orders', label: 'Захиалга', icon: ClipboardList, ready: true },
+    { to: '/admin/flowers', label: 'Цэцэг', icon: Flower2, ready: true },
   { label: 'Ангилал', icon: Tag },
-  { label: 'Нөөц', icon: Boxes },
+    { to: '/admin/stock', label: 'Нөөц', icon: Boxes, ready: true },
   { label: 'Чимэглэл ба боолт', icon: Sparkles },
 ]
 const OTHER = [
@@ -32,15 +32,12 @@ const OTHER = [
   { label: 'Тохиргоо', icon: Settings },
 ]
 
-function NavItem({ item, active }) {
+function NavItem({ item, active, onNavigate }) {
   const Icon = item.icon
   const base = 'flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition'
   if (!item.ready) {
     return (
-      <div
-        title="Удахгүй"
-        className={base + ' cursor-not-allowed text-white/40'}
-      >
+      <div title="Удахгүй" className={base + ' cursor-not-allowed text-white/40'}>
         <Icon size={18} strokeWidth={1.75} />
         {item.label}
       </div>
@@ -49,6 +46,7 @@ function NavItem({ item, active }) {
   return (
     <Link
       to={item.to}
+      onClick={onNavigate}
       className={base + (active ? ' bg-blush text-ink' : ' text-white/80 hover:bg-white/10')}
     >
       <Icon size={18} strokeWidth={1.75} />
@@ -59,8 +57,11 @@ function NavItem({ item, active }) {
 
 export default function AdminLayout({ children }) {
   const { profile, user } = useAuth()
+  const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
   const name = profile?.full_name || user?.email?.split('@')[0] || 'admin'
+
+  const isActive = (item) => item.to === pathname
 
   return (
     // Үндсэн Header-ийг бүрхэж, бүтэн дэлгэцээр харагдана
@@ -82,14 +83,14 @@ export default function AdminLayout({ children }) {
 
         <nav className="mt-8 space-y-1">
           {MAIN.map((i) => (
-            <NavItem key={i.label} item={i} active />
+            <NavItem key={i.label} item={i} active={isActive(i)} onNavigate={() => setOpen(false)} />
           ))}
         </nav>
 
         <p className="mt-8 px-4 text-xs font-semibold tracking-widest text-white/40">БУСАД</p>
         <nav className="mt-2 space-y-1">
           {OTHER.map((i) => (
-            <NavItem key={i.label} item={i} />
+            <NavItem key={i.label} item={i} active={isActive(i)} onNavigate={() => setOpen(false)} />
           ))}
         </nav>
 

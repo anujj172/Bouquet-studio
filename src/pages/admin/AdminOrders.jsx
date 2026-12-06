@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowDownUp, ChevronLeft, ChevronRight, Search, Store, Truck, X } from 'lucide-react'
+import { ArrowDownUp, ChevronDown, ChevronLeft, ChevronRight, Search, Store, Truck, X } from 'lucide-react'
 import AdminLayout from './AdminLayout'
 import { supabase } from '../../lib/supabaseClient'
 import { formatMNT } from '../../lib/format'
 
-const DAY = 24 * 60 * 60 * 1000
 const OFFSET = 8 * 60 * 60 * 1000
 const WEEK = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба']
 const PAGE_SIZE = 10
@@ -23,8 +22,29 @@ const STATUS = {
 }
 const statusInfo = (s) => STATUS[s] ?? { label: s ?? '—', color: '#7b8086' }
 
+// Шүүлтүүрт харагдах төлвүүд
+const FILTER_STATUSES = ['pending', 'paid', 'preparing', 'ready', 'completed', 'cancelled', 'expired']
+
 // Админ гараар солих боломжтой төлвүүд
-const CHANGEABLE = ['paid', 'preparing', 'ready', 'out_for_delivery', 'completed']
+const CHANGEABLE = ['paid', 'preparing', 'ready', 'completed']
+
+// Төлвөөр эрэмбэлэх дараалал
+const STATUS_ORDER = [
+  'pending',
+  'paid',
+  'preparing',
+  'ready',
+  'out_for_delivery',
+  'delivering',
+  'completed',
+  'delivered',
+  'cancelled',
+  'expired',
+]
+const statusRank = (s) => {
+  const i = STATUS_ORDER.indexOf(s)
+  return i < 0 ? 99 : i
+}
 
 function fmtDate(iso) {
   if (!iso) return '—'
@@ -57,6 +77,27 @@ function FulfillIcon({ type }) {
     <span className="inline-flex items-center gap-2 text-stone-600">
       <Store size={16} strokeWidth={1.75} /> Очиж авах
     </span>
+  )
+}
+
+function Th({ k, sort, onSort, children, right }) {
+  return (
+    <th className={'px-4 py-3 font-semibold ' + (right ? 'text-right' : '')}>
+      <button type="button" onClick={() => onSort(k)} className="inline-flex items-center gap-1.5 hover:text-ink">
+        {children}
+        <ArrowDownUp size={13} className={sort.key === k ? 'text-brand' : 'text-stone-400'} />
+      </button>
+    </th>
+  )
+}
+
+function InfoRow({ label, value }) {
+  if (!value) return null
+  return (
+    <div className="flex justify-between gap-4 border-b border-stone-100 py-2.5 text-sm">
+      <span className="text-stone-500">{label}</span>
+      <span className="text-right font-medium">{value}</span>
+    </div>
   )
 }
 
@@ -97,16 +138,8 @@ function Detail({ order, onClose, onChanged }) {
     onClose()
   }
 
-  const row = (k, v) =>
-    v ? (
-      <div className="flex justify-between gap-4 border-b border-stone-100 py-2.5 text-sm">
-        <span className="text-stone-500">{k}</span>
-        <span className="text-right font-medium">{v}</span>
-      </div>
-    ) : null
-
   return (
-    <div className="fixed inset-0 z-[60] flex justify-end">
+    <div className="fixed inset-0 z-60 flex justify-end">
       <button type="button" aria-label="Хаах" className="absolute inset-0 bg-black/40" onClick={onClose} />
       <aside className="relative flex h-full w-full max-w-md flex-col bg-white shadow-xl">
         <div className="flex items-start justify-between border-b border-stone-100 p-6">
@@ -123,17 +156,17 @@ function Detail({ order, onClose, onChanged }) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-6">
-          {row('Хүлээн авагч', order.recipient_name)}
-          {row('Утас', order.recipient_phone)}
-          {row('Хэлбэр', order.fulfillment === 'delivery' ? 'Хүргэлт' : 'Очиж авах')}
-          {row('Дүүрэг', order.district)}
-          {row('Хаяг', order.address)}
-          {row('Цаг', fmtDate(order.scheduled_at))}
-          {row('Тэмдэглэл', order.note)}
-          {row('Картын үг', order.card_message)}
-          {row('Картыг илгээгч', order.card_sender)}
-          {row('Үүсгэсэн', fmtDate(order.created_at))}
-          {row('Төлсөн', order.paid_at ? fmtDate(order.paid_at) : '')}
+          <InfoRow label="Хүлээн авагч" value={order.recipient_name} />
+          <InfoRow label="Утас" value={order.recipient_phone} />
+          <InfoRow label="Хэлбэр" value={order.fulfillment === 'delivery' ? 'Хүргэлт' : 'Очиж авах'} />
+          <InfoRow label="Дүүрэг" value={order.district} />
+          <InfoRow label="Хаяг" value={order.address} />
+          <InfoRow label="Цаг" value={fmtDate(order.scheduled_at)} />
+          <InfoRow label="Тэмдэглэл" value={order.note} />
+          <InfoRow label="Картын үг" value={order.card_message} />
+          <InfoRow label="Картыг илгээгч" value={order.card_sender} />
+          <InfoRow label="Үүсгэсэн" value={fmtDate(order.created_at)} />
+          <InfoRow label="Төлсөн" value={order.paid_at ? fmtDate(order.paid_at) : ''} />
 
           <h3 className="mt-6 text-sm font-semibold">Бараа</h3>
           <ul className="mt-2 space-y-2 text-sm">
@@ -176,18 +209,24 @@ function Detail({ order, onClose, onChanged }) {
               <label className="text-sm font-semibold" htmlFor="st">
                 Төлөв солих
               </label>
-              <select
-                id="st"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="mt-2 w-full rounded-full border border-stone-300 bg-white px-4 py-3 text-sm"
-              >
-                {options.map((s) => (
-                  <option key={s} value={s}>
-                    {statusInfo(s).label}
-                  </option>
-                ))}
-              </select>
+              <div className="relative mt-2">
+                <select
+                  id="st"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                  className="w-full appearance-none rounded-full border border-stone-300 bg-white py-3 pl-4 pr-12 text-sm"
+                >
+                  {options.map((s) => (
+                    <option key={s} value={s}>
+                      {statusInfo(s).label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={18}
+                  className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-stone-500"
+                />
+              </div>
               {error && <p className="mt-3 rounded-2xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
               <button
                 type="button"
@@ -232,14 +271,14 @@ export default function AdminOrders() {
     }
   }, [])
 
-  const statuses = useMemo(() => [...new Set((orders ?? []).map((o) => o.status))], [orders])
-
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()
     const list = (orders ?? []).filter((o) => {
       if (filter !== 'all' && o.status !== filter) return false
       if (!needle) return true
-      return [o.order_no, o.recipient_name, o.recipient_phone].some((v) => String(v ?? '').toLowerCase().includes(needle))
+      return [o.order_no, o.recipient_name, o.recipient_phone].some((v) =>
+        String(v ?? '').toLowerCase().includes(needle)
+      )
     })
     const { key, dir } = sort
     const mul = dir === 'asc' ? 1 : -1
@@ -247,6 +286,7 @@ export default function AdminOrders() {
       const av = a[key] ?? ''
       const bv = b[key] ?? ''
       if (key === 'total') return (Number(av) - Number(bv)) * mul
+      if (key === 'status') return (statusRank(av) - statusRank(bv)) * mul
       return String(av).localeCompare(String(bv)) * mul
     })
   }, [orders, q, filter, sort])
@@ -262,15 +302,6 @@ export default function AdminOrders() {
   function onChanged(id, status) {
     setOrders((list) => list.map((o) => (o.id === id ? { ...o, status } : o)))
   }
-
-  const Th = ({ k, children, right }) => (
-    <th className={'px-4 py-3 font-semibold ' + (right ? 'text-right' : '')}>
-      <button type="button" onClick={() => toggleSort(k)} className="inline-flex items-center gap-1.5 hover:text-ink">
-        {children}
-        <ArrowDownUp size={13} className={sort.key === k ? 'text-brand' : 'text-stone-400'} />
-      </button>
-    </th>
-  )
 
   return (
     <AdminLayout>
@@ -292,37 +323,55 @@ export default function AdminOrders() {
                 className="w-full bg-transparent text-sm outline-none"
               />
             </label>
-            <select
-              value={filter}
-              onChange={(e) => {
-                setFilter(e.target.value)
-                setPage(1)
-              }}
-              className="rounded-full border border-stone-300 bg-white px-5 py-3 text-sm"
-            >
-              <option value="all">Бүх төлөв</option>
-              {statuses.map((s) => (
-                <option key={s} value={s}>
-                  {statusInfo(s).label}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                value={filter}
+                onChange={(e) => {
+                  setFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-full appearance-none rounded-full border border-stone-300 bg-white py-3 pl-5 pr-12 text-sm"
+              >
+                <option value="all">Бүх төлөв</option>
+                {FILTER_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {statusInfo(s).label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={18}
+                className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-stone-500"
+              />
+            </div>
           </div>
 
-          {error && <p className="mx-5 mb-4 rounded-2xl bg-red-50 px-5 py-3 text-sm text-red-700">Өгөгдөл уншиж чадсангүй: {error}</p>}
+          {error && (
+            <p className="mx-5 mb-4 rounded-2xl bg-red-50 px-5 py-3 text-sm text-red-700">
+              Өгөгдөл уншиж чадсангүй: {error}
+            </p>
+          )}
 
           <div className="overflow-x-auto border-t border-stone-100">
             <table className="w-full min-w-200 text-left text-sm">
               <thead>
                 <tr className="text-xs text-stone-500">
-                  <Th k="order_no">Дугаар</Th>
-                  <Th k="recipient_name">Захиалагч</Th>
+                  <Th k="order_no" sort={sort} onSort={toggleSort}>
+                    Дугаар
+                  </Th>
+                  <Th k="recipient_name" sort={sort} onSort={toggleSort}>
+                    Захиалагч
+                  </Th>
                   <th className="px-4 py-3 text-xs font-semibold tracking-widest">ХЭЛБЭР</th>
-                  <Th k="scheduled_at">Цаг</Th>
-                  <Th k="total" right>
+                  <Th k="scheduled_at" sort={sort} onSort={toggleSort}>
+                    Цаг
+                  </Th>
+                  <Th k="total" sort={sort} onSort={toggleSort} right>
                     Дүн
                   </Th>
-                  <Th k="status">Төлөв</Th>
+                  <Th k="status" sort={sort} onSort={toggleSort}>
+                    Төлөв
+                  </Th>
                 </tr>
               </thead>
               <tbody>
@@ -344,7 +393,7 @@ export default function AdminOrders() {
                     <td className="px-4 py-4">
                       <FulfillIcon type={o.fulfillment} />
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap">{fmtDate(o.scheduled_at ?? o.created_at)}</td>
+                    <td className="whitespace-nowrap px-4 py-4">{fmtDate(o.scheduled_at ?? o.created_at)}</td>
                     <td className="px-4 py-4 text-right">{formatMNT(o.total)}</td>
                     <td className="px-4 py-4">
                       <StatusChip status={o.status} />

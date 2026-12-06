@@ -13,7 +13,9 @@ import ForgotPassword from './pages/ForgotPassword'
 import Profile from './pages/Profile'
 import NotFound from './pages/NotFound'
 import AdminHome from './pages/admin/AdminHome'
-
+import AdminOrders from './pages/admin/AdminOrders'
+import AdminFlowers from './pages/admin/AdminFlowers'
+import AdminStock from './pages/admin/AdminStock'
 export default function App() {
   return (
     <>
@@ -31,6 +33,9 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute adminOnly><AdminHome /></ProtectedRoute>} />
+          <Route path="/admin/orders" element={<ProtectedRoute adminOnly><AdminOrders /></ProtectedRoute>} />
+          <Route path="/admin/flowers" element={<ProtectedRoute adminOnly><AdminFlowers /></ProtectedRoute>} />
+          <Route path="/admin/stock" element={<ProtectedRoute adminOnly><AdminStock /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

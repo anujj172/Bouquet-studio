@@ -4,7 +4,7 @@ export async function fetchReadyBouquets() {
   const { data, error } = await supabase
     .from('bouquets')
     .select(
-      `id, name, description, image_url, extra_price, accessories,
+      `id, name, description, image_url, extra_price, accessories, wrap_color, ribbon_color, stock_qty,
        wrappings ( name, price ),
        bouquet_items ( qty, flowers ( id, name, unit_price, color, image_url, bouquet_image_url, stock_qty, reserved_qty ) )`
     )
@@ -23,19 +23,24 @@ export async function fetchReadyBouquets() {
       }))
       .sort((a, c) => a.flower.name.localeCompare(c.flower.name))
 
+    const isPhoto = !!b.image_url && raw.length === 0
     const complete = items.length > 0 && items.length === raw.length
     const flowersTotal = items.reduce((s, i) => s + i.flower.unit_price * i.qty, 0)
     const wrapping = b.wrappings ?? null
     const price = flowersTotal + (wrapping?.price ?? 0) + b.extra_price
-    const available = complete ? Math.min(...items.map((i) => Math.floor(i.flower.available / i.qty))) : 0
+    // Зурагтай баглаа: админы бүртгэсэн тоо. Зохиосон баглаа: цэцгийн үлдэгдлээр хийж болох тоо.
+    const available = isPhoto ? (b.stock_qty ?? 0) : complete ? Math.min(...items.map((i) => Math.floor(i.flower.available / i.qty))) : 0
 
     return {
       id: b.id,
       name: b.name,
       description: b.description,
       image_url: b.image_url,
+      isPhoto,
       extra_price: b.extra_price,
       accessories: b.accessories ?? {},
+      wrap_color: b.wrap_color,
+      ribbon_color: b.ribbon_color,
       wrapping,
       items,
       flowersTotal,

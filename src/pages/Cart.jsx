@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Check } from 'lucide-react'
 import BouquetArt from '../components/BouquetArt'
 import QtyStepper from '../components/QtyStepper'
 import { useCart } from '../context/CartContext'
+import { supabase } from '../lib/supabaseClient'
 import { ACCESSORIES, WRAPPINGS } from '../lib/bouquetDesign'
 import { formatMNT } from '../lib/format'
 
@@ -18,6 +20,30 @@ function details(item) {
 export default function Cart() {
   const cart = useCart()
   const navigate = useNavigate()
+  const [photos, setPhotos] = useState({}) // { bouquetId: зургийн холбоос }
+
+  const readyIds = cart.items
+    .filter((i) => i.type === 'ready' && i.bouquetId)
+    .map((i) => i.bouquetId)
+    .join(',')
+
+  // Зургаар оруулсан баглааны зургийг уншина (цэцэггүй, зурагтай баглаа)
+  useEffect(() => {
+    if (!readyIds) return
+    let alive = true
+    supabase
+      .from('bouquets')
+      .select('id, image_url, bouquet_items ( qty )')
+      .in('id', readyIds.split(','))
+      .then(({ data, error }) => {
+        if (!alive || error) return
+        const found = data.filter((b) => b.image_url && b.bouquet_items.length === 0)
+        setPhotos(Object.fromEntries(found.map((b) => [b.id, b.image_url])))
+      })
+    return () => {
+      alive = false
+    }
+  }, [readyIds])
 
   const allSelected = cart.items.length > 0 && cart.selectedItems.length === cart.items.length
   const noneSelected = cart.selectedItems.length === 0
@@ -53,6 +79,7 @@ export default function Cart() {
         <ul className="space-y-4">
           {cart.items.map((item) => {
             const selected = cart.isSelected(item)
+            const photo = item.type === 'ready' ? (photos[item.bouquetId] ?? item.image) : null
             return (
               <li
                 key={item.key}
@@ -76,16 +103,20 @@ export default function Cart() {
                 </button>
 
                 <div className="w-28 shrink-0 self-start">
-                  <BouquetArt
-                    items={item.art ?? []}
-                    fancy={item.fancy ?? item.wrapping === 'fancy'}
-                    wrapColor={item.wrapColor}
-                    ribbonColor={item.ribbonColor}
-                    accessories={item.accessories}
-                    hasCard={item.hasCard}
-                    positions={item.positions}
-                    eucalyptus={item.type === 'ready' ? 2 : 0}
-                  />
+                  {photo ? (
+                    <img src={photo} alt={item.name} className="aspect-[4/5] w-full rounded-2xl object-cover" />
+                  ) : (
+                    <BouquetArt
+                      items={item.art ?? []}
+                      fancy={item.fancy ?? item.wrapping === 'fancy'}
+                      wrapColor={item.wrapColor}
+                      ribbonColor={item.ribbonColor}
+                      accessories={item.accessories}
+                      hasCard={item.hasCard}
+                      positions={item.positions}
+                      eucalyptus={item.type === 'ready' ? 2 : 0}
+                    />
+                  )}
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col self-stretch">

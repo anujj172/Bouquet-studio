@@ -7,6 +7,7 @@ import { useBouquet } from '../context/BouquetContext'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { saveBouquet } from '../services/profile'
+import { supabase } from '../lib/supabaseClient'
 import { flowerColor } from '../lib/flowerColor'
 import { formatMNT } from '../lib/format'
 import {
@@ -28,6 +29,15 @@ const DEFAULT = {
 }
 
 const ACC_ICONS = { leaf: Leaf, flower: Flower, ribbon: Ribbon, mail: Mail }
+
+// Өгөгдлийн сангаас уншиж чадаагүй үед харагдах өнгөнүүд
+const FALLBACK_COLORS = {
+  ribbon: RIBBON_COLORS.map((hex) => ({ id: hex, name: hex, hex })),
+  wrap: WRAP_COLORS,
+}
+
+// Сонгосон өнгө жагсаалтаас хасагдсан бол эхний өнгийг авна
+const pickColor = (list, hex) => (list.some((c) => c.hex === hex) ? hex : list[0].hex)
 
 function load() {
   try {
@@ -94,6 +104,7 @@ export default function MyBouquet({ onQty }) {
   const cart = useCart()
   const navigate = useNavigate()
   const [design, setDesign] = useState(load)
+  const [colors, setColors] = useState(FALLBACK_COLORS)
   const [saveMsg, setSaveMsg] = useState('')
   const [dialog, setDialog] = useState(null) // null | 'clear' | 'save'
   const [saveName, setSaveName] = useState('')
@@ -106,10 +117,38 @@ export default function MyBouquet({ onQty }) {
     }
   }, [design])
 
+  // Админ дээр нэмсэн туузны болон боолтын өнгийг уншина
+  useEffect(() => {
+    let alive = true
+    supabase
+      .from('colors')
+      .select('id, kind, name, hex')
+      .in('kind', ['ribbon', 'wrap'])
+      .order('sort_order')
+      .then(({ data, error }) => {
+        if (!alive) return
+        if (error) {
+          console.error('Өнгө уншиж чадсангүй:', error.message)
+          return
+        }
+        const ribbon = data.filter((c) => c.kind === 'ribbon')
+        const wrapList = data.filter((c) => c.kind === 'wrap')
+        setColors({
+          ribbon: ribbon.length ? ribbon : FALLBACK_COLORS.ribbon,
+          wrap: wrapList.length ? wrapList : FALLBACK_COLORS.wrap,
+        })
+      })
+    return () => {
+      alive = false
+    }
+  }, [])
+
   const stems = useMemo(() => buildStems(bouquet.items, design.acc), [bouquet.items, design.acc])
   const wrap = WRAPPINGS.find((w) => w.id === design.wrappingId) ?? WRAPPINGS[0]
   const isFancy = wrap.id === 'fancy'
   const hasFlowers = bouquet.items.length > 0
+  const wrapColor = pickColor(colors.wrap, design.wrapColor)
+  const ribbonColor = pickColor(colors.ribbon, design.ribbonColor)
 
   const accLines = ACCESSORIES.filter((a) => (design.acc[a.id] ?? 0) > 0).map((a) => ({
     ...a,
@@ -149,8 +188,8 @@ export default function MyBouquet({ onQty }) {
       })),
       fancy: isFancy,
       wrapping: wrap.id,
-      wrapColor: design.wrapColor,
-      ribbonColor: design.ribbonColor,
+      wrapColor,
+      ribbonColor,
       accessories: design.acc,
       hasCard: (design.acc.card ?? 0) > 0,
       positions: design.positions,
@@ -168,7 +207,12 @@ export default function MyBouquet({ onQty }) {
     const name = saveName.trim()
     if (!name) return
     setDialog(null)
-    const { error } = await saveBouquet(user.id, { name, items: bouquet.items, design, total })
+    const { error } = await saveBouquet(user.id, {
+      name,
+      items: bouquet.items,
+      design: { ...design, wrapColor, ribbonColor },
+      total,
+    })
     setSaveMsg(error ?? 'Баглаа хадгалагдлаа. Профайл → Баглаанууд хэсгээс харна уу.')
     setTimeout(() => setSaveMsg(''), 4000)
   }
@@ -202,8 +246,8 @@ export default function MyBouquet({ onQty }) {
               onMove={movePos}
               onResetPositions={resetPositions}
               wrap={wrap}
-              wrapColor={design.wrapColor}
-              ribbonColor={design.ribbonColor}
+              wrapColor={wrapColor}
+              ribbonColor={ribbonColor}
               hasRibbon={(design.acc.ribbon ?? 0) > 0}
               hasCard={(design.acc.card ?? 0) > 0}
             />
@@ -287,18 +331,20 @@ export default function MyBouquet({ onQty }) {
               </div>
 
               {(design.acc.ribbon ?? 0) > 0 && (
-                <div className="mt-4 flex items-center gap-3 text-sm text-stone-600">
+                <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-stone-600">
                   <span>Туузны өнгө:</span>
-                  {RIBBON_COLORS.map((c) => (
+                  {colors.ribbon.map((c) => (
                     <button
-                      key={c}
+                      key={c.id}
                       type="button"
-                      aria-label={c}
-                      onClick={() => setDesign((d) => ({ ...d, ribbonColor: c }))}
+                      title={c.name}
+                      aria-label={c.name}
+                      onClick={() => setDesign((d) => ({ ...d, ribbonColor: c.hex }))}
                       className={
-                        'h-9 w-9 rounded-full ring-offset-2 ' + (design.ribbonColor === c ? 'ring-2 ring-ink' : '')
+                        'h-9 w-9 rounded-full border border-black/10 ring-offset-2 ' +
+                        (ribbonColor === c.hex ? 'ring-2 ring-ink' : '')
                       }
-                      style={{ background: c }}
+                      style={{ background: c.hex }}
                     />
                   ))}
                 </div>
@@ -311,7 +357,7 @@ export default function MyBouquet({ onQty }) {
               <div className="mt-4 grid grid-cols-2 gap-3">
                 {WRAPPINGS.map((w) => {
                   const active = w.id === wrap.id
-                  const chipColor = w.id === 'fancy' ? design.wrapColor : w.color
+                  const chipColor = w.id === 'fancy' ? wrapColor : w.color
                   return (
                     <button
                       key={w.id}
@@ -338,7 +384,7 @@ export default function MyBouquet({ onQty }) {
                 <div className="mt-5">
                   <p className="text-sm text-stone-600">Боолтны өнгө:</p>
                   <div className="mt-2 flex flex-wrap gap-3">
-                    {WRAP_COLORS.map((c) => (
+                    {colors.wrap.map((c) => (
                       <button
                         key={c.id}
                         type="button"
@@ -347,7 +393,7 @@ export default function MyBouquet({ onQty }) {
                         onClick={() => setDesign((d) => ({ ...d, wrapColor: c.hex }))}
                         className={
                           'h-9 w-9 rounded-full border border-black/10 ring-offset-2 ' +
-                          (design.wrapColor === c.hex ? 'ring-2 ring-ink' : '')
+                          (wrapColor === c.hex ? 'ring-2 ring-ink' : '')
                         }
                         style={{ background: c.hex }}
                       />

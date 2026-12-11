@@ -21,7 +21,6 @@ const PAGE_SIZE = 10
 const LOW_STOCK = 5
 const MAX_IMAGE = 8 * 1024 * 1024
 
-const COLORS = ['Цагаан', 'Улаан', 'Ягаан', 'Улбар шар', 'Шар', 'Нил ягаан', 'Цэнхэр', 'Ногоон']
 const HEIGHTS = [
   { value: 'low', label: 'Намхан' },
   { value: 'medium', label: 'Дунд' },
@@ -84,6 +83,28 @@ function SelectBox({ value, onChange, children }) {
     <div className="relative">
       <select value={value} onChange={onChange} className={inputCls + ' appearance-none pr-11'}>
         {children}
+      </select>
+      <ChevronDown
+        size={18}
+        className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-stone-500"
+      />
+    </div>
+  )
+}
+
+function ColorSelect({ value, onChange, options, hexByName }) {
+  return (
+    <div className="relative">
+      <span
+        className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full border border-stone-300"
+        style={{ background: hexByName[value] ?? '#e7e5e4' }}
+      />
+      <select value={value} onChange={onChange} className={inputCls + ' appearance-none pl-11 pr-11'}>
+        {options.map((c) => (
+          <option key={c} value={c}>
+            {c}
+          </option>
+        ))}
       </select>
       <ChevronDown
         size={18}
@@ -160,10 +181,10 @@ function Toggle({ checked, onChange }) {
 }
 
 /* ---------- Нэмэх / засах цонх ---------- */
-function FlowerForm({ flower, categories, onClose, onSaved }) {
+function FlowerForm({ flower, categories, colors, onClose, onSaved }) {
   const [name, setName] = useState(flower?.name ?? '')
   const [categoryId, setCategoryId] = useState(flower?.category_id ?? categories[0]?.id ?? '')
-  const [color, setColor] = useState(flower?.color ?? COLORS[0])
+  const [color, setColor] = useState(flower?.color ?? colors[0]?.name ?? '')
   const [price, setPrice] = useState(flower ? String(flower.unit_price) : '')
   const [stock, setStock] = useState(flower ? String(flower.stock_qty) : '0')
   const [height, setHeight] = useState(flower?.bouquet_height ?? 'medium')
@@ -176,7 +197,9 @@ function FlowerForm({ flower, categories, onClose, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const colorOptions = COLORS.includes(color) ? COLORS : [color, ...COLORS]
+  const names = colors.map((c) => c.name)
+  const colorOptions = !color || names.includes(color) ? names : [color, ...names]
+  const hexByName = Object.fromEntries(colors.map((c) => [c.name, c.hex]))
   // Шинэ зураг орвол каталогийн урьдчилан харалт мөн түүнийг харуулна
   const catalogPreview = bqFile ? bqPreview : (flower?.image_url ?? '')
 
@@ -282,13 +305,12 @@ function FlowerForm({ flower, categories, onClose, onSaved }) {
                 </SelectBox>
               </Field>
               <Field label="Өнгө">
-                <SelectBox value={color} onChange={(e) => setColor(e.target.value)}>
-                  {colorOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </SelectBox>
+                <ColorSelect
+                  value={color}
+                  onChange={(e) => setColor(e.target.value)}
+                  options={colorOptions}
+                  hexByName={hexByName}
+                />
               </Field>
             </div>
 
@@ -456,6 +478,7 @@ function DeleteDialog({ flower, onClose, onDone }) {
 export default function AdminFlowers() {
   const [flowers, setFlowers] = useState(null)
   const [categories, setCategories] = useState([])
+  const [colors, setColors] = useState([])
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [q, setQ] = useState('')
@@ -468,10 +491,11 @@ export default function AdminFlowers() {
     let alive = true
     Promise.all([
       supabase.from('flowers').select('*').order('created_at', { ascending: false }),
-      supabase.from('categories').select('id, name').order('name'),
-    ]).then(([f, c]) => {
+      supabase.from('categories').select('id, name').order('sort_order'),
+      supabase.from('colors').select('name, hex').eq('kind', 'flower').order('sort_order'),
+    ]).then(([f, c, col]) => {
       if (!alive) return
-      const err = f.error ?? c.error
+      const err = f.error ?? c.error ?? col.error
       if (err) {
         setError(err.message)
         return
@@ -479,6 +503,7 @@ export default function AdminFlowers() {
       setError('')
       setFlowers(f.data ?? [])
       setCategories(c.data ?? [])
+      setColors(col.data ?? [])
     })
     return () => {
       alive = false
@@ -486,6 +511,7 @@ export default function AdminFlowers() {
   }, [version])
 
   const catName = useMemo(() => Object.fromEntries(categories.map((c) => [c.id, c.name])), [categories])
+  const colorHex = useMemo(() => Object.fromEntries(colors.map((c) => [c.name, c.hex])), [colors])
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()
@@ -605,7 +631,19 @@ export default function AdminFlowers() {
                       </div>
                     </td>
                     <td className="px-4 py-3">{catName[f.category_id] ?? '—'}</td>
-                    <td className="px-4 py-3">{f.color ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      {f.color ? (
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="h-4 w-4 rounded-full border border-stone-200"
+                            style={{ background: colorHex[f.color] ?? '#e7e5e4' }}
+                          />
+                          {f.color}
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="whitespace-nowrap px-4 py-3">{formatMNT(f.unit_price)}</td>
                     <td className="px-4 py-3">
                       <StockBadge flower={f} />
@@ -676,6 +714,7 @@ export default function AdminFlowers() {
           key={modal?.id ?? 'new'}
           flower={modal}
           categories={categories}
+          colors={colors}
           onClose={() => setModal(undefined)}
           onSaved={refresh}
         />

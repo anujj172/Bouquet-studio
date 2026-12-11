@@ -1,6 +1,4 @@
-import { formatMNT } from '../lib/format'
-
-const MAX_PRICE = 15000
+import { ChevronDown } from 'lucide-react'
 
 const input =
   'w-full rounded-full border border-stone-200 bg-white px-5 py-3 text-sm shadow-sm outline-none focus:ring-2 focus:ring-brand/30'
@@ -9,23 +7,28 @@ const label = 'text-xs font-semibold tracking-widest text-stone-500'
 
 export function SortSelect({ value, onChange }) {
   return (
-    <select
-      className="rounded-full border border-stone-200 bg-white px-5 py-3 text-sm shadow-sm outline-none"
-      value={value}
-      onChange={(e) => onChange({ sort: e.target.value })}
-      aria-label="Эрэмбэ"
-    >
-      <option value="newest">Шинээр нэмэгдсэн</option>
-      <option value="price_asc">Үнэ өсөхөөр</option>
-      <option value="price_desc">Үнэ буурахаар</option>
-      <option value="name">А-Я</option>
-    </select>
+    <div className="relative inline-block">
+      <select
+        className="appearance-none rounded-full border border-stone-200 bg-white py-3 pl-6 pr-12 text-sm shadow-sm outline-none focus:ring-2 focus:ring-brand/30"
+        value={value}
+        onChange={(e) => onChange({ sort: e.target.value })}
+        aria-label="Эрэмбэ"
+      >
+        <option value="newest">Шинээр нэмэгдсэн</option>
+        <option value="price_asc">Үнэ өсөхөөр</option>
+        <option value="price_desc">Үнэ буурахаар</option>
+        <option value="name">А-Я</option>
+      </select>
+      <ChevronDown
+        size={18}
+        strokeWidth={1.75}
+        className="pointer-events-none absolute right-5 top-1/2 -translate-y-1/2 text-stone-600"
+      />
+    </div>
   )
 }
 
 export default function FlowerFilters({ filters, categories, onChange }) {
-  const maxValue = filters.maxPrice === '' ? MAX_PRICE : Number(filters.maxPrice)
-
   return (
     <div className="space-y-8">
       <div>
@@ -62,26 +65,6 @@ export default function FlowerFilters({ filters, categories, onChange }) {
               </button>
             )
           })}
-        </div>
-      </div>
-
-      <div>
-        <p className={label}>ҮНИЙН ЗАВСАР</p>
-        <input
-          type="range"
-          min="0"
-          max={MAX_PRICE}
-          step="500"
-          value={maxValue}
-          onChange={(e) => {
-            const v = Number(e.target.value)
-            onChange({ maxPrice: v >= MAX_PRICE ? '' : String(v) })
-          }}
-          className="mt-4 w-full accent-[#a84c63]"
-        />
-        <div className="mt-1 flex justify-between text-xs text-stone-500">
-          <span>{formatMNT(0)}</span>
-          <span>{formatMNT(maxValue)}</span>
         </div>
       </div>
 

@@ -21,14 +21,14 @@ const MAIN = [
   { to: '/admin', label: 'Самбар', icon: LayoutGrid, ready: true },
   { to: '/admin/orders', label: 'Захиалга', icon: ClipboardList, ready: true },
     { to: '/admin/flowers', label: 'Цэцэг', icon: Flower2, ready: true },
-  { label: 'Ангилал', icon: Tag },
+    { to: '/admin/categories', label: 'Ангилал', icon: Tag, ready: true },
     { to: '/admin/stock', label: 'Нөөц', icon: Boxes, ready: true },
     { to: '/admin/decor', label: 'Чимэглэл ба боолт', icon: Sparkles, ready: true },
 ]
 const OTHER = [
-  { label: 'Бэлэн баглаа', icon: Gift },
-  { label: 'Хэрэглэгч', icon: Users },
-  { label: 'Төлбөр', icon: CreditCard },
+  { to: '/admin/bouquets', label: 'Бэлэн баглаа', icon: Gift, ready: true },
+  { to: '/admin/users', label: 'Хэрэглэгч', icon: Users, ready: true },
+  { to: '/admin/payments', label: 'Төлбөр', icon: CreditCard, ready: true },
   { label: 'Тохиргоо', icon: Settings },
 ]
 

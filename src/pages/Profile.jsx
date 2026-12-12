@@ -32,10 +32,19 @@ const STATUS = {
   pending: ['Төлбөр хүлээгдэж буй', 'bg-amber-100 text-amber-800'],
   paid: ['Төлөгдсөн', 'bg-green-100 text-green-800'],
   preparing: ['Бэлтгэж байна', 'bg-blue-100 text-blue-800'],
-  delivering: ['Хүргэлтэнд гарсан', 'bg-blue-100 text-blue-800'],
+  ready_for_pickup: ['Авахад бэлэн', 'bg-purple-100 text-purple-800'],
+  out_for_delivery: ['Хүргэлтэнд гарсан', 'bg-blue-100 text-blue-800'],
   completed: ['Дууссан', 'bg-stone-200 text-stone-700'],
   cancelled: ['Цуцлагдсан', 'bg-red-100 text-red-700'],
   expired: ['Хугацаа дууссан', 'bg-stone-200 text-stone-600'],
+}
+
+// Дууссан захиалгыг хэлбэрээс нь хамааруулж «Хүргэгдсэн» / «Авсан» гэж харуулна
+function statusOf(o) {
+  if (o.status === 'completed') {
+    return [o.fulfillment === 'delivery' ? 'Хүргэгдсэн' : 'Авсан', 'bg-stone-200 text-stone-700']
+  }
+  return STATUS[o.status] ?? [o.status ?? '—', 'bg-stone-200 text-stone-700']
 }
 
 const fmtDate = (s) => {
@@ -73,12 +82,12 @@ function OrdersTab({ userId }) {
   return (
     <ul className="space-y-4">
       {state.rows.map((o) => {
-        const [text, cls] = STATUS[o.status] ?? [o.status ?? '—', 'bg-stone-200 text-stone-700']
-        const href = o.status === 'pending' ? `/pay/${o.id}` : `/success/${o.id}`
+        const [text, cls] = statusOf(o)
+        const href = o.status === 'pending' ? `/pay/${o.id}` : `/orders/${o.id}/success`
         return (
           <li key={o.id} className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white p-6 shadow-sm">
             <div>
-              <p className="font-semibold">{o.order_number ?? o.id}</p>
+              <p className="font-semibold">{o.order_no ?? o.order_number ?? o.id}</p>
               <p className="text-sm text-stone-500">
                 {fmtDate(o.created_at)} · {o.fulfillment === 'delivery' ? 'Хүргэлт' : 'Очиж авах'}
               </p>

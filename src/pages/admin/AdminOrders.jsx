@@ -8,31 +8,53 @@ const OFFSET = 8 * 60 * 60 * 1000
 const WEEK = ['Ням', 'Даваа', 'Мягмар', 'Лхагва', 'Пүрэв', 'Баасан', 'Бямба']
 const PAGE_SIZE = 10
 
+// Төлвийн нэр, өнгө. Хуучин нэрүүд (ready, delivering, delivered) зөвхөн нийцлийн үүднээс үлдсэн.
 const STATUS = {
   pending: { label: 'Хүлээгдэж буй', color: '#d99a06' },
-  paid: { label: 'Төлөгдсөн', color: '#2e9e4d' },
+  paid: { label: 'Шинэ', color: '#d99a06' },
   preparing: { label: 'Бэлтгэж буй', color: '#1f7ac8' },
-  ready: { label: 'Авахад бэлэн', color: '#9b59b6' },
+  ready_for_pickup: { label: 'Авахад бэлэн', color: '#9b59b6' },
   out_for_delivery: { label: 'Хүргэлтэнд гарсан', color: '#6d4bc2' },
-  delivering: { label: 'Хүргэлтэнд гарсан', color: '#6d4bc2' },
   completed: { label: 'Дууссан', color: '#0e5d3c' },
-  delivered: { label: 'Дууссан', color: '#0e5d3c' },
   cancelled: { label: 'Цуцлагдсан', color: '#d32f2f' },
-  expired: { label: 'Хугацаа дууссан', color: '#7b8086' },
+  expired: { label: 'Цуцлагдсан', color: '#7b8086' },
+  ready: { label: 'Авахад бэлэн', color: '#9b59b6' },
+  delivering: { label: 'Хүргэлтэнд гарсан', color: '#6d4bc2' },
+  delivered: { label: 'Хүргэгдсэн', color: '#0e5d3c' },
 }
-const statusInfo = (s) => STATUS[s] ?? { label: s ?? '—', color: '#7b8086' }
 
-// Шүүлтүүрт харагдах төлвүүд
-const FILTER_STATUSES = ['pending', 'paid', 'preparing', 'ready', 'completed', 'cancelled', 'expired']
+// Дууссан захиалгыг хэлбэрээс нь хамааруулж «Хүргэгдсэн» / «Авсан» гэж харуулна
+function statusInfo(status, fulfillment) {
+  if (status === 'completed') {
+    return { label: fulfillment === 'delivery' ? 'Хүргэгдсэн' : 'Авсан', color: STATUS.completed.color }
+  }
+  return STATUS[status] ?? { label: status ?? '—', color: '#7b8086' }
+}
 
-// Админ гараар солих боломжтой төлвүүд
-const CHANGEABLE = ['paid', 'preparing', 'ready', 'completed']
+// Шүүлтүүр: нэг сонголт нэг буюу хэд хэдэн төлвийг агуулна
+const FILTERS = [
+  { key: 'new', label: 'Шинэ', test: (o) => o.status === 'paid' },
+  { key: 'preparing', label: 'Бэлтгэж буй', test: (o) => o.status === 'preparing' },
+  { key: 'ready', label: 'Бэлэн', test: (o) => ['ready_for_pickup', 'out_for_delivery', 'ready', 'delivering'].includes(o.status) },
+  { key: 'delivered', label: 'Хүргэгдсэн', test: (o) => o.status === 'completed' && o.fulfillment === 'delivery' },
+  { key: 'picked', label: 'Авсан', test: (o) => o.status === 'completed' && o.fulfillment !== 'delivery' },
+  { key: 'cancelled', label: 'Цуцлагдсан', test: (o) => ['cancelled', 'expired'].includes(o.status) },
+]
+
+// Төлбөр хүлээж буй захиалгыг жагсаалтад харуулахгүй (15 минутад өөрөө хугацаа дуусна). Харуулах бол true болгоно.
+const SHOW_PENDING = false
+
+// Админ гараар солих боломжтой төлвүүд: хэлбэрээс хамаарч «бэлэн» шат нь өөр
+function changeable(fulfillment) {
+  return ['paid', 'preparing', fulfillment === 'delivery' ? 'out_for_delivery' : 'ready_for_pickup', 'completed']
+}
 
 // Төлвөөр эрэмбэлэх дараалал
 const STATUS_ORDER = [
   'pending',
   'paid',
   'preparing',
+  'ready_for_pickup',
   'ready',
   'out_for_delivery',
   'delivering',
@@ -55,8 +77,8 @@ function fmtDate(iso) {
   )}:${p(d.getUTCMinutes())}`
 }
 
-function StatusChip({ status }) {
-  const s = statusInfo(status)
+function StatusChip({ status, fulfillment }) {
+  const s = statusInfo(status, fulfillment)
   return (
     <span
       className="inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold"
@@ -122,7 +144,8 @@ function Detail({ order, onClose, onChanged }) {
     }
   }, [order.id])
 
-  const options = CHANGEABLE.includes(order.status) ? CHANGEABLE : [order.status, ...CHANGEABLE]
+  const allowed = changeable(order.fulfillment)
+  const options = allowed.includes(order.status) ? allowed : [order.status, ...allowed]
   const locked = ['pending', 'cancelled', 'expired'].includes(order.status)
 
   async function save() {
@@ -147,7 +170,7 @@ function Detail({ order, onClose, onChanged }) {
             <p className="text-xs font-semibold tracking-[0.2em] text-stone-500">ЗАХИАЛГА</p>
             <h2 className="mt-1 text-xl font-bold">{order.order_no}</h2>
             <div className="mt-2">
-              <StatusChip status={order.status} />
+              <StatusChip status={order.status} fulfillment={order.fulfillment} />
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-full p-2 hover:bg-stone-100" aria-label="Хаах">
@@ -218,7 +241,7 @@ function Detail({ order, onClose, onChanged }) {
                 >
                   {options.map((s) => (
                     <option key={s} value={s}>
-                      {statusInfo(s).label}
+                      {statusInfo(s, order.fulfillment).label}
                     </option>
                   ))}
                 </select>
@@ -273,8 +296,10 @@ export default function AdminOrders() {
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase()
+    const test = FILTERS.find((f) => f.key === filter)?.test
     const list = (orders ?? []).filter((o) => {
-      if (filter !== 'all' && o.status !== filter) return false
+      if (!SHOW_PENDING && o.status === 'pending') return false
+      if (test && !test(o)) return false
       if (!needle) return true
       return [o.order_no, o.recipient_name, o.recipient_phone].some((v) =>
         String(v ?? '').toLowerCase().includes(needle)
@@ -333,9 +358,9 @@ export default function AdminOrders() {
                 className="h-full appearance-none rounded-full border border-stone-300 bg-white py-3 pl-5 pr-12 text-sm"
               >
                 <option value="all">Бүх төлөв</option>
-                {FILTER_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {statusInfo(s).label}
+                {FILTERS.map((f) => (
+                  <option key={f.key} value={f.key}>
+                    {f.label}
                   </option>
                 ))}
               </select>
@@ -396,7 +421,7 @@ export default function AdminOrders() {
                     <td className="whitespace-nowrap px-4 py-4">{fmtDate(o.scheduled_at ?? o.created_at)}</td>
                     <td className="px-4 py-4 text-right">{formatMNT(o.total)}</td>
                     <td className="px-4 py-4">
-                      <StatusChip status={o.status} />
+                      <StatusChip status={o.status} fulfillment={o.fulfillment} />
                     </td>
                   </tr>
                 ))}

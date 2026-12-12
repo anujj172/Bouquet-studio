@@ -30,7 +30,11 @@ export default function ReadyBouquetModal({ bouquet, onClose, onEdit }) {
   }))
 
   function addToCart(next) {
+    const direct = next === '/checkout'
+    // «Захиалах»: зөвхөн энэ баглааг сонгогдсон болгоно
+    if (direct) cart.selectAll(false)
     cart.addItem({
+      selected: direct,
       type: 'ready',
       bouquetId: bouquet.id,
       name: bouquet.name,

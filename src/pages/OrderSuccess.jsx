@@ -51,6 +51,19 @@ export default function OrderSuccess() {
         const { data: fl } = await supabase.from('flowers').select('*').in('id', ids)
         flowers = Object.fromEntries((fl ?? []).map((f) => [f.id, f]))
       }
+
+      // Зургаар оруулсан бэлэн баглааны зургийг авна
+      const bouquetIds = [...new Set(list.map((it) => it.bouquet_id).filter(Boolean))]
+      let photos = {}
+      if (bouquetIds.length > 0) {
+        const { data: bq } = await supabase
+          .from('bouquets')
+          .select('id, image_url, bouquet_items ( qty )')
+          .in('id', bouquetIds)
+        photos = Object.fromEntries(
+          (bq ?? []).filter((b) => b.image_url && b.bouquet_items.length === 0).map((b) => [b.id, b.image_url])
+        )
+      }
       if (!alive) return
 
       setArts(
@@ -60,6 +73,7 @@ export default function OrderSuccess() {
             key: it.id,
             name: it.name_snapshot,
             qty: it.qty,
+            photo: photos[it.bouquet_id] ?? null,
             ready: it.item_type === 'ready_bouquet',
             items: (c.flowers ?? []).map((f) => {
               const fl = flowers[f.flower_id] ?? {}
@@ -71,6 +85,7 @@ export default function OrderSuccess() {
               }
             }),
             fancy: c.wrapping === 'fancy',
+            wrapColor: c.wrapColor,
             ribbonColor: c.ribbonColor,
             accessories: c.accessories ?? {},
             hasCard: !!c.hasCard,
@@ -108,7 +123,8 @@ export default function OrderSuccess() {
     )
   }
 
-  const paid = order.status === 'paid'
+  // Флорист төлөв шилжүүлсний дараа ч (бэлтгэж байна, хүргэлтэнд гарсан…) төлөгдсөн хэвээр харагдана
+  const paid = !!order.paid_at
   const shown = arts.slice(0, 4)
 
   return (
@@ -183,15 +199,20 @@ export default function OrderSuccess() {
               {shown.map((a) => (
                 <div key={a.key} className="text-center">
                   <div className="mx-auto" style={{ maxWidth: shown.length > 1 ? 200 : 300 }}>
-                    <BouquetArt
-                      items={a.items}
-                      fancy={a.fancy}
-                      ribbonColor={a.ribbonColor}
-                      accessories={a.accessories}
-                      hasCard={a.hasCard}
-                      positions={a.positions}
-                      eucalyptus={a.ready ? 2 : 0}
-                    />
+                    {a.photo ? (
+                      <img src={a.photo} alt={a.name} className="aspect-4/5 w-full rounded-2xl object-cover" />
+                    ) : (
+                      <BouquetArt
+                        items={a.items}
+                        fancy={a.fancy}
+                        wrapColor={a.wrapColor}
+                        ribbonColor={a.ribbonColor}
+                        accessories={a.accessories}
+                        hasCard={a.hasCard}
+                        positions={a.positions}
+                        eucalyptus={a.ready ? 2 : 0}
+                      />
+                    )}
                   </div>
                   <p className="mt-2 truncate text-sm font-semibold">{a.name}</p>
                   {a.qty > 1 && <p className="text-xs text-stone-500">× {a.qty}</p>}

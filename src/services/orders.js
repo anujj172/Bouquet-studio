@@ -27,6 +27,7 @@ export async function createOrder(form, cartItems) {
             .map((a) => ({ flower_id: a.id, qty: a.qty })),
           accessories: i.accessories,
           wrapping: i.wrapping,
+          wrapColor: i.wrapColor,
           ribbonColor: i.ribbonColor,
           positions: i.positions,
         }

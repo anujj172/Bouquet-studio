@@ -7,6 +7,7 @@ import StepIndicator from '../components/StepIndicator'
 import { useAuth } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { createOrder, fetchCheckoutSettings } from '../services/orders'
+import { useBouquetPhotos } from '../lib/useBouquetPhotos'
 import { formatMNT } from '../lib/format'
 import {
   DEFAULT_LEAD,
@@ -41,6 +42,7 @@ export default function Checkout() {
   // Зөвхөн сагсан дахь сонгосон баглаанууд
   const items = cart.selectedItems
   const subtotal = cart.selectedSubtotal
+  const photos = useBouquetPhotos(items.map((i) => i.bouquetId))
 
   const [settings, setSettings] = useState(null)
   const [mode, setMode] = useState('delivery')
@@ -396,27 +398,35 @@ export default function Checkout() {
         <aside className="h-fit rounded-3xl bg-white p-6 shadow-sm lg:sticky lg:top-24">
           <h2 className="font-serif text-2xl font-semibold">Захиалгын хураангуй</h2>
           <ul className="mt-5 space-y-4">
-            {items.map((i) => (
-              <li key={i.key} className="flex items-center gap-3">
-                <span className="w-14 shrink-0">
-                  <BouquetArt
-                    items={i.art ?? []}
-                    fancy={i.fancy ?? i.wrapping === 'fancy'}
-                    wrapColor={i.wrapColor}
-                    ribbonColor={i.ribbonColor}
-                    accessories={i.accessories}
-                    hasCard={i.hasCard}
-                    positions={i.positions}
-                    eucalyptus={i.type === 'ready' ? 2 : 0}
-                  />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{i.name}</span>
-                  <span className="text-xs text-stone-500">× {i.qty}</span>
-                </span>
-                <b className="text-sm">{formatMNT(i.unitPrice * i.qty)}</b>
-              </li>
-            ))}
+            {items.map((i) => {
+              // Зургаар оруулсан баглаа бол жинхэнэ зургийг нь харуулна
+              const photo = i.type === 'ready' ? (photos[i.bouquetId] ?? i.image) : null
+              return (
+                <li key={i.key} className="flex items-center gap-3">
+                  <span className="w-14 shrink-0">
+                    {photo ? (
+                      <img src={photo} alt={i.name} className="aspect-4/5 w-full rounded-xl object-cover" />
+                    ) : (
+                      <BouquetArt
+                        items={i.art ?? []}
+                        fancy={i.fancy ?? i.wrapping === 'fancy'}
+                        wrapColor={i.wrapColor}
+                        ribbonColor={i.ribbonColor}
+                        accessories={i.accessories}
+                        hasCard={i.hasCard}
+                        positions={i.positions}
+                        eucalyptus={i.type === 'ready' ? 2 : 0}
+                      />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold">{i.name}</span>
+                    <span className="text-xs text-stone-500">× {i.qty}</span>
+                  </span>
+                  <b className="text-sm">{formatMNT(i.unitPrice * i.qty)}</b>
+                </li>
+              )
+            })}
           </ul>
 
           <div className="mt-5 space-y-2 border-t border-stone-100 pt-5 text-sm">

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import {
   ArrowLeft,
   Boxes,
+  ChefHat,
   ClipboardList,
   CreditCard,
   Flower2,
@@ -20,10 +21,11 @@ import { useAuth } from '../../context/AuthContext'
 const MAIN = [
   { to: '/admin', label: 'Самбар', icon: LayoutGrid, ready: true },
   { to: '/admin/orders', label: 'Захиалга', icon: ClipboardList, ready: true },
-    { to: '/admin/flowers', label: 'Цэцэг', icon: Flower2, ready: true },
-    { to: '/admin/categories', label: 'Ангилал', icon: Tag, ready: true },
-    { to: '/admin/stock', label: 'Нөөц', icon: Boxes, ready: true },
-    { to: '/admin/decor', label: 'Чимэглэл ба боолт', icon: Sparkles, ready: true },
+  { to: '/admin/florist', label: 'Флорист', icon: ChefHat, ready: true },
+  { to: '/admin/flowers', label: 'Цэцэг', icon: Flower2, ready: true },
+  { to: '/admin/categories', label: 'Ангилал', icon: Tag, ready: true },
+  { to: '/admin/stock', label: 'Нөөц', icon: Boxes, ready: true },
+  { to: '/admin/decor', label: 'Чимэглэл ба боолт', icon: Sparkles, ready: true },
 ]
 const OTHER = [
   { to: '/admin/bouquets', label: 'Бэлэн баглаа', icon: Gift, ready: true },
@@ -70,7 +72,7 @@ export default function AdminLayout({ children }) {
 
       <aside
         className={
-          'fixed inset-y-0 left-0 z-20 flex w-72 flex-col bg-ink p-5 text-white transition-transform lg:static lg:translate-x-0 ' +
+          'fixed inset-y-0 left-0 z-20 flex w-72 flex-col overflow-y-auto bg-ink p-5 text-white transition-transform lg:static lg:translate-x-0 ' +
           (open ? 'translate-x-0' : '-translate-x-full')
         }
       >

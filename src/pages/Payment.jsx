@@ -10,6 +10,8 @@ import { formatMNT } from '../lib/format'
 
 const HOLD_MINUTES = 15
 const BANKS_PREVIEW = 6
+// Банкны хэсгийг бүр мөсөн нуух бол false болгоно
+const SHOW_BANKS = true
 const pad = (n) => String(n).padStart(2, '0')
 
 // React StrictMode-д нэхэмжлэлийг давхар үүсгэхээс сэргийлнэ
@@ -24,6 +26,27 @@ function getInvoice(orderId) {
     pendingInvoices.set(orderId, p)
   }
   return p
+}
+
+// Банкны лого: QPay-ийн өгсөн холбоосыг ашиглана, ачаалагдахгүй бол нэрийн эхний үсгийг харуулна
+function BankLogo({ bank }) {
+  const [failed, setFailed] = useState(false)
+  if (!bank.logo || failed) {
+    return (
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-sm font-bold text-stone-500">
+        {bank.name?.[0]?.toUpperCase() ?? '?'}
+      </span>
+    )
+  }
+  return (
+    <img
+      src={bank.logo}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="h-9 w-9 shrink-0 rounded-xl object-contain"
+    />
+  )
 }
 
 export default function Payment() {
@@ -196,7 +219,7 @@ export default function Payment() {
             </div>
           </div>
 
-          {bankLinks.length > 0 && (
+          {SHOW_BANKS && bankLinks.length > 0 && (
             <div className="mt-8">
               <p className="flex items-center gap-2 text-sm font-semibold">
                 <Smartphone size={16} strokeWidth={1.75} /> Утаснаас банкны аппаар төлөх
@@ -206,9 +229,10 @@ export default function Payment() {
                   <a
                     key={b.name}
                     href={b.link}
-                    className="rounded-full border border-stone-200 px-3 py-3 text-center text-sm font-semibold hover:bg-stone-50"
+                    className="flex items-center gap-3 rounded-2xl border border-stone-200 px-3 py-2.5 text-sm font-semibold hover:bg-stone-50"
                   >
-                    {b.name}
+                    <BankLogo bank={b} />
+                    <span className="min-w-0 flex-1 leading-tight">{b.name}</span>
                   </a>
                 ))}
               </div>

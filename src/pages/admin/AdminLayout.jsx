@@ -10,7 +10,6 @@ import {
   Gift,
   LayoutGrid,
   Menu,
-  Settings,
   Sparkles,
   Tag,
   Users,
@@ -19,37 +18,30 @@ import {
 import { useAuth } from '../../context/AuthContext'
 
 const MAIN = [
-  { to: '/admin', label: 'Самбар', icon: LayoutGrid, ready: true },
-  { to: '/admin/orders', label: 'Захиалга', icon: ClipboardList, ready: true },
-  { to: '/admin/florist', label: 'Флорист', icon: ChefHat, ready: true },
-  { to: '/admin/flowers', label: 'Цэцэг', icon: Flower2, ready: true },
-  { to: '/admin/categories', label: 'Ангилал', icon: Tag, ready: true },
-  { to: '/admin/stock', label: 'Нөөц', icon: Boxes, ready: true },
-  { to: '/admin/decor', label: 'Чимэглэл ба боолт', icon: Sparkles, ready: true },
+  { to: '/admin', label: 'Самбар', icon: LayoutGrid },
+  { to: '/admin/orders', label: 'Захиалга', icon: ClipboardList },
+  { to: '/admin/florist', label: 'Флорист', icon: ChefHat },
+  { to: '/admin/flowers', label: 'Цэцэг', icon: Flower2 },
+  { to: '/admin/categories', label: 'Ангилал', icon: Tag },
+  { to: '/admin/stock', label: 'Нөөц', icon: Boxes },
+  { to: '/admin/decor', label: 'Чимэглэл ба боолт', icon: Sparkles },
 ]
 const OTHER = [
-  { to: '/admin/bouquets', label: 'Бэлэн баглаа', icon: Gift, ready: true },
-  { to: '/admin/users', label: 'Хэрэглэгч', icon: Users, ready: true },
-  { to: '/admin/payments', label: 'Төлбөр', icon: CreditCard, ready: true },
-  { label: 'Тохиргоо', icon: Settings },
+  { to: '/admin/bouquets', label: 'Бэлэн баглаа', icon: Gift },
+  { to: '/admin/users', label: 'Хэрэглэгч', icon: Users },
+  { to: '/admin/payments', label: 'Төлбөр', icon: CreditCard },
 ]
 
 function NavItem({ item, active, onNavigate }) {
   const Icon = item.icon
-  const base = 'flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition'
-  if (!item.ready) {
-    return (
-      <div title="Удахгүй" className={base + ' cursor-not-allowed text-white/40'}>
-        <Icon size={18} strokeWidth={1.75} />
-        {item.label}
-      </div>
-    )
-  }
   return (
     <Link
       to={item.to}
       onClick={onNavigate}
-      className={base + (active ? ' bg-blush text-ink' : ' text-white/80 hover:bg-white/10')}
+      className={
+        'flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition ' +
+        (active ? 'bg-blush text-ink' : 'text-white/80 hover:bg-white/10')
+      }
     >
       <Icon size={18} strokeWidth={1.75} />
       {item.label}

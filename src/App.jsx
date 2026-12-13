@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router-dom'
 import Header from './components/Header'
+import Footer from './components/Footer'
 import ProtectedRoute from './components/ProtectedRoute'
 import Home from './pages/Home'
 import ReadyBouquets from './pages/ReadyBouquets'
@@ -22,11 +23,12 @@ import AdminBouquets from './pages/admin/AdminBouquets'
 import AdminUsers from './pages/admin/AdminUsers'
 import AdminPayments from './pages/admin/AdminPayments'
 import AdminFlorist from './pages/admin/AdminFlorist'
+
 export default function App() {
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <Header />
-      <main>
+      <main className="flex-1">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/ready" element={<ReadyBouquets />} />
@@ -40,6 +42,7 @@ export default function App() {
           <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute adminOnly><AdminHome /></ProtectedRoute>} />
           <Route path="/admin/orders" element={<ProtectedRoute adminOnly><AdminOrders /></ProtectedRoute>} />
+          <Route path="/admin/florist" element={<ProtectedRoute adminOnly><AdminFlorist /></ProtectedRoute>} />
           <Route path="/admin/flowers" element={<ProtectedRoute adminOnly><AdminFlowers /></ProtectedRoute>} />
           <Route path="/admin/stock" element={<ProtectedRoute adminOnly><AdminStock /></ProtectedRoute>} />
           <Route path="/admin/decor" element={<ProtectedRoute adminOnly><AdminDecor /></ProtectedRoute>} />
@@ -47,10 +50,10 @@ export default function App() {
           <Route path="/admin/bouquets" element={<ProtectedRoute adminOnly><AdminBouquets /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute adminOnly><AdminUsers /></ProtectedRoute>} />
           <Route path="/admin/payments" element={<ProtectedRoute adminOnly><AdminPayments /></ProtectedRoute>} />
-          <Route path="/admin/florist" element={<ProtectedRoute adminOnly><AdminFlorist /></ProtectedRoute>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-    </>
+      <Footer />
+    </div>
   )
 }

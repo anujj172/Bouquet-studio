@@ -20,20 +20,27 @@ function makeDateLabel() {
   return `${now.getUTCFullYear()} ОНЫ ${now.getUTCMonth() + 1}-Р САРЫН ${now.getUTCDate()}, ${WEEK[now.getUTCDay()]}`
 }
 
-/* ---------- Захиалгын төлөв ---------- */
+/* ---------- Захиалгын төлөв (Захиалга хуудастай ижил нэршил) ---------- */
 const STATUS = {
   pending: { label: 'Хүлээгдэж буй', color: '#d99a06' },
-  paid: { label: 'Төлөгдсөн', color: '#2e9e4d' },
+  paid: { label: 'Шинэ', color: '#d99a06' },
   preparing: { label: 'Бэлтгэж буй', color: '#1f7ac8' },
-  ready: { label: 'Авахад бэлэн', color: '#9b59b6' },
+  ready_for_pickup: { label: 'Авахад бэлэн', color: '#9b59b6' },
   out_for_delivery: { label: 'Хүргэлтэнд гарсан', color: '#6d4bc2' },
-  delivering: { label: 'Хүргэлтэнд гарсан', color: '#6d4bc2' },
-  completed: { label: 'Дууссан', color: '#0e5d3c' },
-  delivered: { label: 'Дууссан', color: '#0e5d3c' },
+  delivered: { label: 'Хүргэгдсэн', color: '#0e5d3c' },
+  picked: { label: 'Авсан', color: '#3f8f6b' },
   cancelled: { label: 'Цуцлагдсан', color: '#d32f2f' },
-  expired: { label: 'Хугацаа дууссан', color: '#7b8086' },
 }
-const statusInfo = (s) => STATUS[s] ?? { label: s ?? '—', color: '#7b8086' }
+
+// Өгөгдлийн сангийн төлөв + хэлбэрээс харуулах төлөвийг гаргана
+function statusKey(o) {
+  if (o.status === 'completed') return o.fulfillment === 'delivery' ? 'delivered' : 'picked'
+  if (o.status === 'expired') return 'cancelled'
+  if (o.status === 'ready') return 'ready_for_pickup'
+  if (o.status === 'delivering') return 'out_for_delivery'
+  return o.status
+}
+const statusInfo = (key) => STATUS[key] ?? { label: key ?? '—', color: '#7b8086' }
 const LOW_STOCK_DEFAULT = 5
 
 /* ---------- График ---------- */
@@ -116,29 +123,56 @@ function Donut({ parts }) {
   const c = 2 * Math.PI * r
   let acc = 0
   return (
-    <svg viewBox="0 0 200 200" className="mx-auto h-52 w-52" role="img" aria-label="Төлвийн хуваарилалт">
+    <svg viewBox="0 0 200 200" className="mx-auto h-60 w-60" role="img" aria-label="Төлвийн хуваарилалт">
       {total === 0 ? (
         <circle cx="100" cy="100" r={r} fill="none" stroke="#e7e2dd" strokeWidth="36" />
       ) : (
         parts.map((p) => {
           const dash = (p.value / total) * c
+          // Хэсгийн голд хувийг бичнэ (5%-аас бага бол зай хүрэхгүй тул легендээс харна)
+          const angle = ((acc + dash / 2) / c) * 2 * Math.PI - Math.PI / 2
+          const pct = Math.round((p.value / total) * 100)
           const el = (
-            <circle
-              key={p.key}
-              cx="100"
-              cy="100"
-              r={r}
-              fill="none"
-              stroke={p.color}
-              strokeWidth="36"
-              strokeDasharray={`${dash} ${c - dash}`}
-              strokeDashoffset={-acc}
-              transform="rotate(-90 100 100)"
-            />
+            <g key={p.key}>
+              <circle
+                cx="100"
+                cy="100"
+                r={r}
+                fill="none"
+                stroke={p.color}
+                strokeWidth="36"
+                strokeDasharray={`${dash} ${c - dash}`}
+                strokeDashoffset={-acc}
+                transform="rotate(-90 100 100)"
+              />
+              {pct >= 5 && (
+                <text
+                  x={100 + r * Math.cos(angle)}
+                  y={100 + r * Math.sin(angle)}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize="13"
+                  fontWeight="700"
+                  fill="#ffffff"
+                >
+                  {pct}%
+                </text>
+              )}
+            </g>
           )
           acc += dash
           return el
         })
+      )}
+      {total > 0 && (
+        <>
+          <text x="100" y="98" textAnchor="middle" fontSize="28" fontWeight="700" className="fill-ink">
+            {total}
+          </text>
+          <text x="100" y="118" textAnchor="middle" fontSize="11" fill="#78716c">
+            захиалга
+          </text>
+        </>
       )}
     </svg>
   )
@@ -159,7 +193,7 @@ function StatusChip({ status }) {
   const s = statusInfo(status)
   return (
     <span
-      className="inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold"
+      className="inline-flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold"
       style={{ background: s.color + '22', color: s.color }}
     >
       <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />
@@ -182,9 +216,9 @@ export default function AdminHome() {
       const today = startOfToday()
       const since = new Date(today.getTime() - (days - 1) * DAY).toISOString()
 
-      const [paid, created, users, flowers, items, latest] = await Promise.all([
+      const [paid, created, users, flowers, items, latest, shop] = await Promise.all([
         supabase.from('orders').select('id, total, paid_at').not('paid_at', 'is', null).gte('paid_at', since),
-        supabase.from('orders').select('id, status, created_at').gte('created_at', since),
+        supabase.from('orders').select('id, status, fulfillment, created_at').gte('created_at', since),
         supabase.from('profiles').select('id', { count: 'exact', head: true }).gte('created_at', since),
         supabase.from('flowers').select('*'),
         supabase.from('order_items').select('qty, composition, orders!inner(paid_at)').gte('orders.paid_at', since),
@@ -193,17 +227,22 @@ export default function AdminHome() {
           .select('id, order_no, recipient_name, fulfillment, total, status, created_at')
           .order('created_at', { ascending: false })
           .limit(5),
+        supabase.from('store_sales').select('total, sold_at').is('voided_at', null).gte('sold_at', since),
       ])
       if (!alive) return
 
-      const err = [paid, created, users, flowers, items, latest].find((r) => r.error)?.error
+      const err = [paid, created, users, flowers, items, latest, shop].find((r) => r.error)?.error
       if (err) {
         setState({ days, error: err.message })
         return
       }
 
       const todayIso = today.toISOString()
-      const paidRows = paid.data ?? []
+      // Онлайн төлөгдсөн захиалга + дэлгүүрийн борлуулалтыг нэг жагсаалтад нийлүүлнэ
+      const paidRows = [
+        ...(paid.data ?? []),
+        ...(shop.data ?? []).map((x) => ({ total: x.total, paid_at: x.sold_at })),
+      ]
 
       // Өдрийн орлого
       const byDay = new Map()
@@ -223,9 +262,12 @@ export default function AdminHome() {
 
       // Төлвийн хуваарилалт
       const counts = {}
-      for (const o of created.data ?? []) counts[o.status] = (counts[o.status] ?? 0) + 1
+      for (const o of created.data ?? []) {
+        const k = statusKey(o)
+        counts[k] = (counts[k] ?? 0) + 1
+      }
       const statusParts = Object.entries(counts)
-        .map(([s, n]) => ({ key: s, label: statusInfo(s).label, color: statusInfo(s).color, value: n }))
+        .map(([k, n]) => ({ key: k, label: statusInfo(k).label, color: statusInfo(k).color, value: n }))
         .sort((a, b) => b.value - a.value)
 
       // Шилдэг 5 цэцэг (төлөгдсөн захиалгын найрлагаас)
@@ -422,7 +464,7 @@ export default function AdminHome() {
                         </td>
                         <td className="py-3.5">{formatMNT(o.total)}</td>
                         <td className="py-3.5">
-                          <StatusChip status={o.status} />
+                          <StatusChip status={statusKey(o)} />
                         </td>
                       </tr>
                     ))}

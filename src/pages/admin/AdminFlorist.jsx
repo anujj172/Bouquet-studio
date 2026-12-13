@@ -402,25 +402,41 @@ function PrepTab({ orders, lookup, onChanged }) {
 }
 
 /* =====================  2. Дэлгүүрийн борлуулалт  ===================== */
-function SalePanel({ flowers, onSaved }) {
+function SalePanel({ flowers, decor, wraps, onSaved }) {
   const [qtys, setQtys] = useState({})
+  const [extras, setExtras] = useState({})
+  const [wrapId, setWrapId] = useState('')
   const [totalText, setTotalText] = useState('')
   const [method, setMethod] = useState('cash')
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  const rows = flowers.filter((f) => qtys[f.id] > 0).map((f) => ({ ...f, qty: qtys[f.id] }))
-  const sum = rows.reduce((s, r) => s + r.unit_price * r.qty, 0)
+  // Борлуулсан бүх мөр: цэцэг, чимэглэл, боолт
+  const lines = [
+    ...flowers
+      .filter((f) => qtys[f.id] > 0)
+      .map((f) => ({ flower_id: f.id, name: f.name, qty: qtys[f.id], unit_price: f.unit_price })),
+    ...decor
+      .filter((d) => extras[d.id] > 0)
+      .map((d) => ({
+        kind: 'extra',
+        name: d.color ? `${d.name} (${d.color})` : d.name,
+        qty: extras[d.id],
+        unit_price: d.price,
+      })),
+    ...wraps.filter((w) => w.id === wrapId).map((w) => ({ kind: 'wrap', name: w.name, qty: 1, unit_price: w.price })),
+  ]
+  const sum = lines.reduce((s, l) => s + l.unit_price * l.qty, 0)
   const total = totalText === '' ? sum : Math.round(Number(totalText))
 
   async function submit() {
-    if (rows.length === 0) return setError('Цэцгээ сонгоно уу.')
+    if (lines.length === 0) return setError('Бараагаа сонгоно уу.')
     if (!(total >= 0)) return setError('Дүнгээ зөв бичнэ үү.')
     setSaving(true)
     setError('')
     const { error: err } = await supabase.rpc('record_store_sale', {
-      p_items: rows.map((r) => ({ flower_id: r.id, name: r.name, qty: r.qty, unit_price: r.unit_price })),
+      p_items: lines,
       p_total: total,
       p_method: method,
       p_note: note.trim(),
@@ -428,17 +444,24 @@ function SalePanel({ flowers, onSaved }) {
     setSaving(false)
     if (err) return setError(err.message)
     setQtys({})
+    setExtras({})
+    setWrapId('')
     setTotalText('')
     setNote('')
     onSaved()
   }
 
+  const heading = 'mt-5 text-xs font-semibold tracking-widest text-stone-500'
+
   return (
     <div className={card}>
       <h2 className="font-serif text-2xl font-semibold">Шинэ борлуулалт</h2>
-      <p className="mt-1 text-sm text-stone-600">Дэлгүүрээс шууд авсан цэцгийг бүртгэнэ. Нөөцөөс автоматаар хасагдана.</p>
+      <p className="mt-1 text-sm text-stone-600">
+        Дэлгүүрээс шууд авсан цэцэг, чимэглэл, боолтыг бүртгэнэ. Цэцгийн нөөцөөс автоматаар хасагдана.
+      </p>
 
-      <ul className="mt-4 divide-y divide-stone-100">
+      <p className={heading}>ЦЭЦЭГ</p>
+      <ul className="mt-2 divide-y divide-stone-100">
         {flowers.map((f) => {
           const available = Math.max(0, f.stock_qty - f.reserved_qty)
           return (
@@ -460,9 +483,51 @@ function SalePanel({ flowers, onSaved }) {
         })}
       </ul>
 
+      {decor.length > 0 && (
+        <>
+          <p className={heading}>ЧИМЭГЛЭЛ, ТУУЗ</p>
+          <ul className="mt-2 divide-y divide-stone-100">
+            {decor.map((d) => (
+              <li key={d.id} className="flex items-center gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">
+                    {d.name}
+                    {d.color && <span className="font-normal text-stone-500"> · {d.color}</span>}
+                  </p>
+                  <p className="text-xs text-stone-500">{formatMNT(d.price)}</p>
+                </div>
+                <QtyStepper qty={extras[d.id] ?? 0} max={10} onChange={(q) => setExtras((s) => ({ ...s, [d.id]: q }))} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {wraps.length > 0 && (
+        <>
+          <p className={heading}>БООЛТ</p>
+          <div className="relative mt-2">
+            <select
+              value={wrapId}
+              onChange={(e) => setWrapId(e.target.value)}
+              aria-label="Боолт"
+              className={inputCls + ' appearance-none pr-12'}
+            >
+              <option value="">Боолтгүй</option>
+              {wraps.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name} · {formatMNT(w.price)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown size={18} className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-stone-500" />
+          </div>
+        </>
+      )}
+
       <div className="mt-5 space-y-3 border-t border-stone-100 pt-5">
         <div className="flex items-baseline justify-between text-sm">
-          <span className="text-stone-600">Цэцгийн нийлбэр</span>
+          <span className="text-stone-600">Нийлбэр (цэцэг, чимэглэл, боолт)</span>
           <b>{formatMNT(sum)}</b>
         </div>
         <label className="block text-sm font-semibold">
@@ -636,7 +701,7 @@ function IncomeTab({ orders, sales }) {
 export default function AdminFlorist() {
   const [tab, setTab] = useState('prep')
   const [version, setVersion] = useState(0)
-  const [data, setData] = useState({ orders: [], sales: [], flowers: [], lookup: { bouquets: {}, flowers: {}, flowersByName: {} } })
+  const [data, setData] = useState({ orders: [], sales: [], flowers: [], decor: [], wraps: [], lookup: { bouquets: {}, flowers: {}, flowersByName: {} } })
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
 
@@ -645,7 +710,7 @@ export default function AdminFlorist() {
   useEffect(() => {
     let alive = true
     async function load() {
-      const [o, s, f, all] = await Promise.all([
+      const [o, s, f, all, dec, wr] = await Promise.all([
         supabase
           .from('orders')
           .select('*, order_items ( name_snapshot, qty, composition, bouquet_id )')
@@ -658,8 +723,10 @@ export default function AdminFlorist() {
           .eq('is_active', true)
           .order('name'),
         supabase.from('flowers').select('id, name, color, image_url, bouquet_image_url'),
+        supabase.from('decorations').select('id, name, color, price').eq('is_active', true).order('name'),
+        supabase.from('wrappings').select('id, name, price').eq('is_active', true).order('price'),
       ])
-      const err = o.error ?? s.error ?? f.error ?? all.error
+      const err = o.error ?? s.error ?? f.error ?? all.error ?? dec.error ?? wr.error
       if (err) return alive && setError(err.message)
 
       // Бэлэн баглаатай захиалгын зураг, найрлагыг авна
@@ -698,6 +765,8 @@ export default function AdminFlorist() {
         orders: o.data,
         sales: s.data,
         flowers: f.data,
+        decor: dec.data,
+        wraps: wr.data,
         lookup: {
           bouquets,
           flowers: Object.fromEntries(all.data.map((x) => [x.id, x])),
@@ -754,7 +823,7 @@ export default function AdminFlorist() {
           {loaded && tab === 'prep' && <PrepTab orders={data.orders} lookup={data.lookup} onChanged={reload} />}
           {loaded && tab === 'sale' && (
             <div className="grid items-start gap-6 xl:grid-cols-2">
-              <SalePanel flowers={data.flowers} onSaved={reload} />
+              <SalePanel flowers={data.flowers} decor={data.decor} wraps={data.wraps} onSaved={reload} />
               <SalesList sales={data.sales} onChanged={reload} />
             </div>
           )}

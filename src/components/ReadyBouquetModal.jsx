@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router-dom'
 import BouquetArt from './BouquetArt'
 import { PencilIcon } from './Icons'
 import { useCart } from '../context/CartContext'
+import { useToast } from './Toast'
 import { flowerColor } from '../lib/flowerColor'
 import { formatMNT } from '../lib/format'
 
 export default function ReadyBouquetModal({ bouquet, onClose, onEdit }) {
   const cart = useCart()
+  const toast = useToast()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export default function ReadyBouquetModal({ bouquet, onClose, onEdit }) {
       hasCard: (bouquet.accessories?.card ?? 0) > 0,
       accessories: bouquet.accessories ?? {},
     })
+    if (!direct) toast.success('Баглаа сагсанд нэмэгдлээ')
     onClose()
     navigate(next)
   }
